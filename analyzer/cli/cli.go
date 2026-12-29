@@ -5,28 +5,34 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/Artem13-web/music-plays-analyzer/analyzer/dataset"
+	"github.com/Artem13-web/music-plays-analyzer/analyzer/report"
+	"github.com/Artem13-web/music-plays-analyzer/analyzer/storage"
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Artem13-web/music-plays-analyzer/analyzer"
 	"github.com/compilyator/VNTU_GoLang/labs/Lab2Data/musicplays"
 )
 
-const version = "0.3.0"
+const version = "0.4.0"
 const help = `Music Plays Analyzer • Варіант 26. Музична популярність
-  analyze --count N --subject "Виконавець" [--seed S] [--no-color]
-  summary --count N --subject "Виконавець" [--seed S] [--no-color]
+  analyze [--mode online] --count N --subject "Виконавець" [--seed S] [--save PATH]
+  analyze --mode offline [--input PATH]
   help | analyze -h | version
 
-analyze показує всі періоди, summary — лише підсумки.
---count     кількість періодів від 5 до 100 включно
---subject   назва виконавця від 1 до 100 символів
---seed      ціле число для відтворення даних (зокрема 0)
---no-color  вимкнути кольори
+online (типово) генерує 5–100 значень. Назва має містити 1–100 символів.
+--seed фіксує вибірку, зокрема для числа 0. --save створює JSON.
+offline читає JSON з --input або dataset.json у поточному каталозі.
+В offline заборонено --count, --subject, --seed і --save. В online заборонено --input.
+Для обох режимів: --report PATH створює HTML, --no-color вимикає кольори.
+Файли не перезаписуються. Вказуйте нові різні імена й наявні каталоги.
+Команда summary приймає ті самі прапорці й скорочує консольний вивід.
 
-Приклад запуску
-go run . -- analyze --count 5 --subject "The Beatles" --seed 42`
+go run . -- analyze --count 12 --subject "Лінія Сходу" --seed 42 --save sample.json
+go run . -- analyze --mode offline --input sample.json --report new.html`
 
 // nil означає, що користувач пропустив --seed.
 type source interface {
@@ -48,6 +54,12 @@ func Run(args []string, out, diag io.Writer) int {
 }
 
 func run(args []string, out, diag io.Writer, src source) int {
+	return execute(args, out, diag, src, time.Now, report.Render)
+}
+
+type renderer func(report.View) ([]byte, error)
+
+func execute(args []string, out, diag io.Writer, src source, now func() time.Time, render renderer) int {
 	if len(args) > 0 && args[0] == "--" {
 		args = args[1:]
 	}
@@ -83,16 +95,12 @@ func run(args []string, out, diag io.Writer, src source) int {
 		fmt.Fprintln(diag, "Помилка аргументів:", err)
 		return 2
 	}
-	values, err := src.Plays(opt.count, opt.artist, opt.seed)
+	data, err := obtain(opt, src, now)
 	if err != nil {
-		fmt.Fprintln(diag, "Помилка генератора:", err)
+		fmt.Fprintln(diag, err)
 		return 1
 	}
-	if len(values) != opt.count {
-		fmt.Fprintf(diag, "Генератор повернув %d значень, очікувалося %d\n", len(values), opt.count)
-		return 1
-	}
-	series, err := analyzer.NewMusicSeries(opt.artist, values)
+	series, err := data.Series()
 	if err != nil {
 		fmt.Fprintln(diag, "Помилка даних:", err)
 		return 1
@@ -102,11 +110,65 @@ func run(args []string, out, diag io.Writer, src source) int {
 		fmt.Fprintln(diag, "Помилка аналізу:", err)
 		return 1
 	}
+	if err := export(opt, data, series, result, now, render); err != nil {
+		fmt.Fprintln(diag, err)
+		return 1
+	}
 	printResults(out, series, result, cmd == "summary", opt.noColor)
 	return 0
 }
 
+func obtain(o options, src source, now func() time.Time) (dataset.Dataset, error) {
+	if o.mode == "offline" {
+		return storage.Load(o.input)
+	}
+	values, err := src.Plays(o.count, o.artist, o.seed)
+	if err != nil {
+		return dataset.Dataset{}, fmt.Errorf("Помилка генератора: %w", err)
+	}
+	if len(values) != o.count {
+		return dataset.Dataset{}, fmt.Errorf("Генератор повернув %d значень, очікувалося %d",
+			len(values), o.count)
+	}
+	return dataset.New(o.artist, values, o.seed, now()), nil
+}
+
+// Prepare both documents before creating either file. JSON is written first.
+func export(o options, d dataset.Dataset, s analyzer.MusicSeries, r analyzer.MusicStatistics,
+	now func() time.Time, render renderer) error {
+	var raw, page []byte
+	var err error
+	if o.save != "" {
+		raw, err = dataset.Encode(d)
+		if err != nil {
+			return fmt.Errorf("формування JSON: %w", err)
+		}
+	}
+	if o.report != "" {
+		page, err = render(report.New(d, s, r, o.mode, now()))
+		if err != nil {
+			return fmt.Errorf("формування HTML для %q: %w", o.report, err)
+		}
+	}
+	if o.save != "" {
+		if err = storage.WriteNew(o.save, raw); err != nil {
+			return fmt.Errorf("збереження JSON: %w", err)
+		}
+	}
+	if o.report != "" {
+		if err = storage.WriteNew(o.report, page); err != nil {
+			if o.save != "" {
+				return fmt.Errorf("JSON уже збережено у %q, запис HTML не вдався: %w", o.save, err)
+			}
+			return fmt.Errorf("запис HTML: %w", err)
+		}
+	}
+	return nil
+}
+
 type options struct {
+	mode, input, save, report string
+
 	count   int
 	artist  string
 	seed    *int64
@@ -127,6 +189,20 @@ func parseOptions(cmd string, args []string) (options, error) {
 			seen[name] = true
 			return set(s)
 		}
+	}
+	opt.mode = "online"
+	opt.input = "dataset.json"
+	for name, dest := range map[string]*string{
+		"mode": &opt.mode, "input": &opt.input,
+		"report": &opt.report, "save": &opt.save,
+	} {
+		fs.Func(name, "режим або шлях", once(name, func(s string) error {
+			if strings.TrimSpace(s) == "" {
+				return fmt.Errorf("--%s не може бути порожнім", name)
+			}
+			*dest = s
+			return nil
+		}))
 	}
 	fs.Func("count", "кількість періодів", once("count", func(s string) error {
 		n, err := strconv.Atoi(s)
@@ -159,6 +235,30 @@ func parseOptions(cmd string, args []string) (options, error) {
 	if fs.NArg() != 0 {
 		return opt, fmt.Errorf("зайвий аргумент %q", fs.Arg(0))
 	}
+	switch opt.mode {
+	case "offline":
+		for _, name := range []string{"count", "subject", "seed", "save"} {
+			if seen[name] {
+				return opt, fmt.Errorf("--%s заборонено в offline", name)
+			}
+		}
+		return opt, nil
+	case "online":
+		if seen["input"] {
+			return opt, errors.New("--input заборонено в online")
+		}
+	default:
+		return opt, fmt.Errorf("невідомий режим %q", opt.mode)
+	}
+	if seen["save"] && seen["report"] {
+		same, err := storage.SamePath(opt.save, opt.report)
+		if err != nil {
+			return opt, err
+		}
+		if same {
+			return opt, errors.New("--save і --report потребують різних шляхів")
+		}
+	}
 	for _, name := range []string{"count", "subject"} {
 		if !seen[name] {
 			return opt, fmt.Errorf("не вказано --%s", name)
@@ -170,7 +270,8 @@ func parseOptions(cmd string, args []string) (options, error) {
 	return opt, analyzer.ValidateArtist(opt.artist)
 }
 
-func printResults(out io.Writer, s analyzer.MusicSeries, r analyzer.MusicStatistics, short, noColor bool) {
+func printResults(out io.Writer, s analyzer.MusicSeries, r analyzer.MusicStatistics,
+	short, noColor bool) {
 	colors := map[string]string{
 		"Низька": "\x1b[31m", "Середня": "\x1b[33m",
 		"Висока": "\x1b[36m", "Дуже висока": "\x1b[32m",
