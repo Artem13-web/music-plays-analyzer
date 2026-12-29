@@ -20,19 +20,20 @@ import (
 const version = "0.4.0"
 const help = `Music Plays Analyzer • Варіант 26. Музична популярність
   analyze [--mode online] --count N --subject "Виконавець" [--seed S] [--save PATH]
-  analyze --mode offline [--input PATH]
+  analyze --mode offline [--input PATH] [--changes-report PATH]
   help | analyze -h | version
 
 online (типово) генерує 5–100 значень. Назва має містити 1–100 символів.
 --seed фіксує вибірку, зокрема для числа 0. --save створює JSON.
 offline читає JSON з --input або dataset.json у поточному каталозі.
+--changes-report PATH зберігає JSON зі змінами відносно попереднього періоду (лише offline).
 В offline заборонено --count, --subject, --seed і --save. В online заборонено --input.
 Для обох режимів: --report PATH створює HTML, --no-color вимикає кольори.
 Файли не перезаписуються. Вказуйте нові різні імена й наявні каталоги.
 Команда summary приймає ті самі прапорці й скорочує консольний вивід.
 
 go run . -- analyze --count 12 --subject "Лінія Сходу" --seed 42 --save sample.json
-go run . -- analyze --mode offline --input sample.json --report new.html`
+go run . -- analyze --mode offline --input sample.json --changes-report changes.json --report new.html`
 
 // nil означає, що користувач пропустив --seed.
 type source interface {
@@ -136,13 +137,16 @@ func obtain(o options, src source, now func() time.Time) (dataset.Dataset, error
 // Prepare both documents before creating either file. JSON is written first.
 func export(o options, d dataset.Dataset, s analyzer.MusicSeries, r analyzer.MusicStatistics,
 	now func() time.Time, render renderer) error {
+	_, jsonPath := o.jsonOutput()
 	var raw, page []byte
 	var err error
 	if o.save != "" {
 		raw, err = dataset.Encode(d)
-		if err != nil {
-			return fmt.Errorf("формування JSON: %w", err)
-		}
+	} else if o.changes != "" {
+		raw, err = encodeChanges(s)
+	}
+	if err != nil {
+		return fmt.Errorf("формування JSON: %w", err)
 	}
 	if o.report != "" {
 		page, err = render(report.New(d, s, r, o.mode, now()))
@@ -150,15 +154,15 @@ func export(o options, d dataset.Dataset, s analyzer.MusicSeries, r analyzer.Mus
 			return fmt.Errorf("формування HTML для %q: %w", o.report, err)
 		}
 	}
-	if o.save != "" {
-		if err = storage.WriteNew(o.save, raw); err != nil {
+	if jsonPath != "" {
+		if err = storage.WriteNew(jsonPath, raw); err != nil {
 			return fmt.Errorf("збереження JSON: %w", err)
 		}
 	}
 	if o.report != "" {
 		if err = storage.WriteNew(o.report, page); err != nil {
-			if o.save != "" {
-				return fmt.Errorf("JSON уже збережено у %q, запис HTML не вдався: %w", o.save, err)
+			if jsonPath != "" {
+				return fmt.Errorf("JSON уже збережено у %q, запис HTML не вдався: %w", jsonPath, err)
 			}
 			return fmt.Errorf("запис HTML: %w", err)
 		}
@@ -167,12 +171,19 @@ func export(o options, d dataset.Dataset, s analyzer.MusicSeries, r analyzer.Mus
 }
 
 type options struct {
-	mode, input, save, report string
+	mode, input, save, report, changes string
 
 	count   int
 	artist  string
 	seed    *int64
 	noColor bool
+}
+
+func (o options) jsonOutput() (flagName, path string) {
+	if o.mode == "offline" {
+		return "changes-report", o.changes
+	}
+	return "save", o.save
 }
 
 func parseOptions(cmd string, args []string) (options, error) {
@@ -195,6 +206,7 @@ func parseOptions(cmd string, args []string) (options, error) {
 	for name, dest := range map[string]*string{
 		"mode": &opt.mode, "input": &opt.input,
 		"report": &opt.report, "save": &opt.save,
+		"changes-report": &opt.changes,
 	} {
 		fs.Func(name, "режим або шлях", once(name, func(s string) error {
 			if strings.TrimSpace(s) == "" {
@@ -242,22 +254,27 @@ func parseOptions(cmd string, args []string) (options, error) {
 				return opt, fmt.Errorf("--%s заборонено в offline", name)
 			}
 		}
-		return opt, nil
 	case "online":
-		if seen["input"] {
-			return opt, errors.New("--input заборонено в online")
+		for _, name := range []string{"input", "changes-report"} {
+			if seen[name] {
+				return opt, fmt.Errorf("--%s заборонено в online", name)
+			}
 		}
 	default:
 		return opt, fmt.Errorf("невідомий режим %q", opt.mode)
 	}
-	if seen["save"] && seen["report"] {
-		same, err := storage.SamePath(opt.save, opt.report)
+	jsonFlag, jsonPath := opt.jsonOutput()
+	if jsonPath != "" && seen["report"] {
+		same, err := storage.SamePath(jsonPath, opt.report)
 		if err != nil {
 			return opt, err
 		}
 		if same {
-			return opt, errors.New("--save і --report потребують різних шляхів")
+			return opt, fmt.Errorf("--%s і --report потребують різних шляхів", jsonFlag)
 		}
+	}
+	if opt.mode == "offline" {
+		return opt, nil
 	}
 	for _, name := range []string{"count", "subject"} {
 		if !seen[name] {
