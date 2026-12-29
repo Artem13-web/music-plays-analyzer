@@ -15,11 +15,13 @@ import (
 
 const version = "0.3.0"
 const help = `Music Plays Analyzer • Варіант 26. Музична популярність
-  analyze --count N --subject "Виконавець" [--seed S] [--no-color]
+  analyze --count N --subject "Виконавець" [--seed S] [--min-plays N] [--no-color]
   summary --count N --subject "Виконавець" [--seed S] [--no-color]
   help | analyze -h | version
 
-analyze показує всі періоди, summary — лише підсумки.
+analyze показує періоди, summary — лише підсумки.
+--min-plays мінімум прослуховувань у списку analyze (ціле число від 0 до 10000000)
+            Статистика завжди охоплює всі періоди.
 --count     кількість періодів від 5 до 100 включно
 --subject   назва виконавця від 1 до 100 символів
 --seed      ціле число для відтворення даних (зокрема 0)
@@ -102,15 +104,16 @@ func run(args []string, out, diag io.Writer, src source) int {
 		fmt.Fprintln(diag, "Помилка аналізу:", err)
 		return 1
 	}
-	printResults(out, series, result, cmd == "summary", opt.noColor)
+	printResults(out, series, result, cmd == "summary", opt)
 	return 0
 }
 
 type options struct {
-	count   int
-	artist  string
-	seed    *int64
-	noColor bool
+	minPlays analyzer.PlayCount
+	count    int
+	artist   string
+	seed     *int64
+	noColor  bool
 }
 
 func parseOptions(cmd string, args []string) (options, error) {
@@ -127,6 +130,16 @@ func parseOptions(cmd string, args []string) (options, error) {
 			seen[name] = true
 			return set(s)
 		}
+	}
+	if cmd == "analyze" {
+		fs.Func("min-plays", "мінімум прослуховувань", once("min-plays", func(s string) error {
+			n, err := strconv.Atoi(s)
+			if err != nil || n < 0 || n > 10_000_000 {
+				return errors.New("потрібне ціле число від 0 до 10000000")
+			}
+			opt.minPlays = analyzer.PlayCount(n)
+			return nil
+		}))
 	}
 	fs.Func("count", "кількість періодів", once("count", func(s string) error {
 		n, err := strconv.Atoi(s)
@@ -170,13 +183,13 @@ func parseOptions(cmd string, args []string) (options, error) {
 	return opt, analyzer.ValidateArtist(opt.artist)
 }
 
-func printResults(out io.Writer, s analyzer.MusicSeries, r analyzer.MusicStatistics, short, noColor bool) {
+func printResults(out io.Writer, s analyzer.MusicSeries, r analyzer.MusicStatistics, short bool, opt options) {
 	colors := map[string]string{
 		"Низька": "\x1b[31m", "Середня": "\x1b[33m",
 		"Висока": "\x1b[36m", "Дуже висока": "\x1b[32m",
 	}
 	label := func(name string) string {
-		if noColor {
+		if opt.noColor {
 			return name
 		}
 		return colors[name] + name + "\x1b[0m"
@@ -186,8 +199,15 @@ func printResults(out io.Writer, s analyzer.MusicSeries, r analyzer.MusicStatist
 	fmt.Fprintln(out, "Кількість періодів:", r.Count)
 	if !short {
 		values := s.Values()
-		fmt.Fprintln(out, "Прослуховування за періодами:", values)
+		if opt.minPlays == 0 {
+			fmt.Fprintln(out, "Прослуховування за періодами:", values)
+		} else {
+			fmt.Fprintf(out, "Прослуховування за періодами (від %d):\n", opt.minPlays)
+		}
 		for i, v := range values {
+			if v < opt.minPlays {
+				continue
+			}
 			fmt.Fprintf(out, "%3d. %8d — %s\n", i+1, v, label(v.Category()))
 		}
 	}
