@@ -1,173 +1,213 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"fmt"
+	"io"
+	"os"
+	"strconv"
+	"strings"
 
+	"github.com/Artem13-web/music-plays-analyzer/analyzer"
 	"github.com/compilyator/VNTU_GoLang/labs/Lab2Data/musicplays"
 )
 
+const version = "0.3.0"
+const help = `Music Plays Analyzer • Варіант 26. Музична популярність
+  analyze --count N --subject "Виконавець" [--seed S] [--no-color]
+  summary --count N --subject "Виконавець" [--seed S] [--no-color]
+  help | analyze -h | version
+
+analyze показує всі періоди, summary — лише підсумки.
+--count     кількість періодів від 5 до 100 включно
+--subject   назва виконавця від 1 до 100 символів
+--seed      ціле число для відтворення даних (зокрема 0)
+--no-color  вимкнути кольори
+
+Приклад запуску
+go run . -- analyze --count 5 --subject "The Beatles" --seed 42`
+
+// nil означає, що користувач пропустив --seed.
+type source interface {
+	Plays(count int, artist string, seed *int64) ([]int, error)
+}
+
+type musicSource struct{}
+
+func (musicSource) Plays(n int, artist string, seed *int64) ([]int, error) {
+	if seed == nil {
+		return musicplays.Generate(n, artist)
+	}
+	return musicplays.GenerateWithSeed(n, artist, *seed)
+}
+
 func main() {
-	// Кольори для виведення в терміналі.
-	green := "\x1b[32m"
-	blue := "\x1b[36m"
-	yellow := "\x1b[33m"
-	red := "\x1b[31m"
-	reset := "\x1b[0m"
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, musicSource{}))
+}
 
-	fmt.Println("Лабораторна робота № 2. Варіант 26. Музична популярність")
-
-	// Вводимо кількість значень.
-	var count int
-	fmt.Print("\nВведіть кількість значень (від 5 до 100): ")
-	_, err := fmt.Scanln(&count)
-
-	if err != nil {
-		fmt.Println("Помилка: введіть ціле число.")
-		return
+func run(args []string, out, diag io.Writer, src source) int {
+	if len(args) > 0 && args[0] == "--" {
+		args = args[1:]
 	}
-
-	if count < 5 || count > 100 {
-		fmt.Println("Помилка: кількість значень має бути від 5 до 100.")
-		return
+	if len(args) == 0 {
+		fmt.Fprintln(diag, "Вкажіть команду. Для довідки виконайте help.")
+		return 2
 	}
-
-	// Читаємо назву виконавця до натискання Enter.
-	var artist string
-	hasName := false
-
-	fmt.Print("Введіть назву виконавця: ")
-	for {
-		var symbol rune
-		_, err := fmt.Scanf("%c", &symbol)
-
-		if err != nil || symbol == '\n' {
-			break
+	cmd, rest := args[0], args[1:]
+	switch cmd {
+	case "help", "version":
+		if len(rest) > 0 {
+			fmt.Fprintln(diag, "Зайві аргументи для", cmd)
+			return 2
 		}
-		if symbol == '\r' {
-			continue
-		}
-
-		artist += string(symbol)
-		if symbol != ' ' && symbol != '\t' {
-			hasName = true
-		}
-	}
-
-	if !hasName {
-		fmt.Println("Помилка: назва виконавця не може бути порожньою.")
-		return
-	}
-
-	// Отримуємо кількість прослуховувань за кожен період.
-	values, err := musicplays.Generate(count, artist)
-	if err != nil {
-		fmt.Println("Помилка генератора:", err)
-		return
-	}
-
-	if len(values) != count {
-		fmt.Println("Помилка: отримано неправильну кількість значень.")
-		return
-	}
-
-	for _, v := range values {
-		if v < 0 || v > 10000000 {
-			fmt.Println("Помилка: кількість прослуховувань має бути від 0 до 10000000.")
-			return
-		}
-	}
-
-	fmt.Println("\nВиконавець:", artist)
-	fmt.Println("Кількість періодів:", count)
-	fmt.Println("Отримані значення (прослуховування):", values)
-
-	fmt.Println("\nКатегорії популярності")
-	fmt.Println(red + "Низька: 0–9999" + reset)
-	fmt.Println(yellow + "Середня: 10000–199999" + reset)
-	fmt.Println(blue + "Висока: 200000–1999999" + reset)
-	fmt.Println(green + "Дуже висока: 2000000–10000000" + reset)
-
-	// Знаходимо мінімум, максимум і суму.
-	min := values[0]
-	max := values[0]
-	sum := 0
-
-	for _, v := range values {
-		if v < min {
-			min = v
-		}
-		if v > max {
-			max = v
-		}
-		sum += v
-	}
-
-	avg := float64(sum) / float64(len(values))
-	aboveAvg := 0
-	for _, v := range values {
-		if float64(v) > avg {
-			aboveAvg++
-		}
-	}
-
-	// Визначаємо категорію кожного значення.
-	low := 0
-	medium := 0
-	high := 0
-	veryHigh := 0
-
-	fmt.Println("\nРезультат кожного періоду")
-	for i, v := range values {
-		if v < 10000 {
-			low++
-			fmt.Printf("%d. %s%d — Низька%s\n", i+1, red, v, reset)
-		} else if v < 200000 {
-			medium++
-			fmt.Printf("%d. %s%d — Середня%s\n", i+1, yellow, v, reset)
-		} else if v < 2000000 {
-			high++
-			fmt.Printf("%d. %s%d — Висока%s\n", i+1, blue, v, reset)
+		if cmd == "version" {
+			fmt.Fprintln(out, "Music Plays Analyzer", version)
 		} else {
-			veryHigh++
-			fmt.Printf("%d. %s%d — Дуже висока%s\n", i+1, green, v, reset)
+			fmt.Fprintln(out, help)
 		}
+		return 0
+	case "analyze", "summary":
+		if len(rest) == 1 && (rest[0] == "-h" || rest[0] == "--help") {
+			fmt.Fprintln(out, help)
+			return 0
+		}
+	default:
+		fmt.Fprintf(diag, "Невідома команда %q. Доступні команди наведено в help.\n", cmd)
+		return 2
 	}
 
-	fmt.Println("\nЗагальна кількість прослуховувань:", sum)
-	fmt.Println("Найменша кількість за період:", min)
-	fmt.Println("Найбільша кількість за період:", max)
-	fmt.Printf("Середня кількість за період: %.2f\n", avg)
-	fmt.Println("Кількість періодів, більших за середнє:", aboveAvg)
+	opt, err := parseOptions(cmd, rest)
+	if err != nil {
+		fmt.Fprintln(diag, "Помилка аргументів:", err)
+		return 2
+	}
+	values, err := src.Plays(opt.count, opt.artist, opt.seed)
+	if err != nil {
+		fmt.Fprintln(diag, "Помилка генератора:", err)
+		return 1
+	}
+	if len(values) != opt.count {
+		fmt.Fprintf(diag, "Генератор повернув %d значень, очікувалося %d\n", len(values), opt.count)
+		return 1
+	}
+	series, err := analyzer.NewMusicSeries(opt.artist, values)
+	if err != nil {
+		fmt.Fprintln(diag, "Помилка даних:", err)
+		return 1
+	}
+	result, err := series.Analyze()
+	if err != nil {
+		fmt.Fprintln(diag, "Помилка аналізу:", err)
+		return 1
+	}
+	printResults(out, series, result, cmd == "summary", opt.noColor)
+	return 0
+}
 
-	fmt.Println("\nКількість періодів за категоріями")
-	fmt.Printf("%sНизька: %d%s\n", red, low, reset)
-	fmt.Printf("%sСередня: %d%s\n", yellow, medium, reset)
-	fmt.Printf("%sВисока: %d%s\n", blue, high, reset)
-	fmt.Printf("%sДуже висока: %d%s\n", green, veryHigh, reset)
+type options struct {
+	count   int
+	artist  string
+	seed    *int64
+	noColor bool
+}
 
-	// Перший спосіб: шукаємо повтори вкладеними циклами.
-	repeatsLoop := 0
-	for i := 0; i < len(values); i++ {
-		for j := 0; j < i; j++ {
-			if values[i] == values[j] {
-				repeatsLoop++
-				break
+func parseOptions(cmd string, args []string) (options, error) {
+	var opt options
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	// Розбираємо числа у десятковій системі й відхиляємо повторні прапорці.
+	seen := make(map[string]bool)
+	once := func(name string, set func(string) error) func(string) error {
+		return func(s string) error {
+			if seen[name] {
+				return fmt.Errorf("прапорець --%s задано двічі", name)
 			}
+			seen[name] = true
+			return set(s)
 		}
 	}
-
-	// Другий спосіб: рахуємо появи кожного значення за допомогою map.
-	frequency := make(map[int]int)
-	repeatsMap := 0
-
-	for _, v := range values {
-		if frequency[v] > 0 {
-			repeatsMap++
+	fs.Func("count", "кількість періодів", once("count", func(s string) error {
+		n, err := strconv.Atoi(s)
+		if err != nil {
+			return errors.New("потрібне ціле число від 5 до 100")
 		}
-		frequency[v]++
+		opt.count = n
+		return nil
+	}))
+	fs.Func("subject", "виконавець", once("subject", func(s string) error {
+		opt.artist = strings.TrimSpace(s)
+		return nil
+	}))
+	fs.Func("seed", "початкове число", once("seed", func(s string) error {
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil {
+			return errors.New("потрібне ціле число int64")
+		}
+		opt.seed = &n
+		return nil
+	}))
+	fs.BoolFunc("no-color", "вимкнути кольори", once("no-color", func(s string) error {
+		b, err := strconv.ParseBool(s)
+		opt.noColor = b
+		return err
+	}))
+	if err := fs.Parse(args); err != nil {
+		return opt, err
 	}
+	if fs.NArg() != 0 {
+		return opt, fmt.Errorf("зайвий аргумент %q", fs.Arg(0))
+	}
+	for _, name := range []string{"count", "subject"} {
+		if !seen[name] {
+			return opt, fmt.Errorf("не вказано --%s", name)
+		}
+	}
+	if err := analyzer.ValidateCount(opt.count); err != nil {
+		return opt, err
+	}
+	return opt, analyzer.ValidateArtist(opt.artist)
+}
 
-	fmt.Println("\nПовторні входження")
-	fmt.Println("За вкладеними циклами:", repeatsLoop)
-	fmt.Println("За допомогою map:", repeatsMap)
+func printResults(out io.Writer, s analyzer.MusicSeries, r analyzer.MusicStatistics, short, noColor bool) {
+	colors := map[string]string{
+		"Низька": "\x1b[31m", "Середня": "\x1b[33m",
+		"Висока": "\x1b[36m", "Дуже висока": "\x1b[32m",
+	}
+	label := func(name string) string {
+		if noColor {
+			return name
+		}
+		return colors[name] + name + "\x1b[0m"
+	}
+	fmt.Fprintln(out, "Музична популярність. Варіант 26")
+	fmt.Fprintln(out, "Виконавець:", s.Artist())
+	fmt.Fprintln(out, "Кількість періодів:", r.Count)
+	if !short {
+		values := s.Values()
+		fmt.Fprintln(out, "Прослуховування за періодами:", values)
+		for i, v := range values {
+			fmt.Fprintf(out, "%3d. %8d — %s\n", i+1, v, label(v.Category()))
+		}
+	}
+	fmt.Fprintln(out, "\nСтатистика прослуховувань")
+	fmt.Fprintln(out, "Сума:", r.Sum)
+	fmt.Fprintln(out, "Мінімум:", r.Min)
+	fmt.Fprintln(out, "Максимум:", r.Max)
+	fmt.Fprintf(out, "Середнє: %.2f\n", r.Average)
+	fmt.Fprintln(out, "Вище середнього:", r.AboveAvg)
+	fmt.Fprintln(out, "\nКількість періодів за категоріями")
+	fmt.Fprintln(out, label("Низька"), r.Low)
+	fmt.Fprintln(out, label("Середня"), r.Medium)
+	fmt.Fprintln(out, label("Висока"), r.High)
+	fmt.Fprintln(out, label("Дуже висока"), r.VeryHigh)
+	fmt.Fprintln(out, "\nПовторні входження")
+	fmt.Fprintln(out, "Вкладені цикли:", r.RepeatsLoop)
+	fmt.Fprintln(out, "За допомогою map:", r.RepeatsMap)
+	if len(r.Duplicates) == 0 {
+		fmt.Fprintln(out, "Повторів немає")
+	}
+	for _, d := range r.Duplicates {
+		fmt.Fprintf(out, "Значення %d, частота %d\n", d.Value, d.Count)
+	}
 }
