@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Музична популярність · Варіант 26</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#102f38;--soft:#49656c;--green:#007869;--line:#d5e3e2}
+body{margin:0;background:#f3f7f6;color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif;
+ font-variant-numeric:tabular-nums}
+main{max-width:1136px;margin:auto;padding:34px 28px 50px}
+header,.meta,.legend,.brand{display:flex;align-items:center;justify-content:space-between;
+ flex-wrap:wrap;gap:10px}
+header{border-bottom:1px solid #afc6c4;padding-bottom:17px}
+.brand{font-weight:700;letter-spacing:.04em;font-size:15px}
+.mark{display:flex;gap:3px;align-items:center;height:28px}
+.mark i{display:block;width:5px;height:45%;background:var(--green);border-radius:3px}
+.mark i:nth-child(2){height:85%}.mark i:nth-child(3){height:100%}
+.mark i:nth-child(4){height:65%}
+.ver{color:var(--soft);font-size:14px}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(32px,5vw,55px);line-height:1.12;letter-spacing:-.035em;
+ overflow-wrap:anywhere;margin:22px 0 8px}
+h2{font-size:21px;letter-spacing:-.02em;margin:0 0 8px;line-height:1.3}
+p,figcaption,.legend{font-size:14px;color:var(--soft)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:22px 0;gap:12px}
+.stats div,section,figure{background:white;border:1px solid var(--line);border-radius:14px;
+ padding:21px;min-width:0}
+.stats div{padding:16px 18px;font-size:14px;color:var(--soft)}
+.stats strong{display:block;color:var(--ink);font-size:clamp(19px,2.25vw,28px);
+ line-height:1.25;letter-spacing:-.035em;margin-top:5px}
+.stats .sum{background:#064c49;border-color:#064c49;color:#d7f4ed}
+.sum strong{color:white}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-bottom:16px}
+.legend{justify-content:flex-start;gap:17px;font-size:13px}
+.key:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;
+ background:#087d70;margin-right:6px}
+.peak:before,.bars .peakbar{background:#dc8126}
+.scroll{overflow-x:auto;scrollbar-width:thin;padding:8px 0 0}
+.bars{display:flex;height:170px;gap:5px;align-items:stretch;margin:9px 0 26px;
+ border-bottom:1px solid #b1c9c6;background:repeating-linear-gradient(to bottom,
+ #dfebe8 0 1px,transparent 1px 25%)}
+.col{flex:1;min-width:19px;display:flex;flex-direction:column;
+ justify-content:flex-end;align-items:center;position:relative}
+.col b{display:block;width:76%;max-width:46px;border-radius:4px 4px 0 0;background:#087d70}
+.col span{position:absolute;top:100%;padding-top:3px;font-size:12px;color:var(--soft)}
+figcaption{font-size:13px;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 5px;text-align:left;border-bottom:1px solid #e1ebe9}
+th{font-weight:600;color:var(--soft);font-size:13px}
+td:last-child,th:last-child{text-align:right}
+tbody tr:last-child td{border-bottom:none}
+.cats td{padding-block:12px}
+.cats small{display:block;color:var(--soft);font-size:12px}
+.cats td:last-child{font-weight:700;font-size:19px}
+.values td:nth-child(2),.values th:nth-child(2){text-align:right}
+.values td:nth-child(2){font-weight:600}
+.values tbody tr:nth-child(odd){background:#f5f9f8}
+aside{min-width:0;display:flex;gap:16px;flex-direction:column}
+dl{margin:0}dt{margin-top:10px;font-size:13px;color:var(--soft)}
+dd{margin:0;font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.note{margin-top:10px}
+footer{padding-top:14px;border-top:1px solid #afc6c4}
+@media(max-width:900px){
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .grid{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+ main{padding:19px 12px 28px}.grid,.stats,aside{gap:10px}
+ .stats div{padding:12px 9px}.stats strong{font-size:clamp(16px,4.7vw,22px)}
+ section,figure{padding:14px}.values th,.values td{font-size:12px;padding:9px 2px}
+ h2{font-size:19px}.brand{font-size:14px}
+}
+@media(max-width:350px){.stats{grid-template-columns:1fr}}
+@media print{
+ @page{size:A4;margin:12mm}
+ body{background:white;font-size:10pt;print-color-adjust:exact}
+ main{padding:0}.stats{grid-template-columns:repeat(4,1fr);gap:4px}
+ .stats div{padding:6px;font-size:9pt}.stats strong{font-size:11pt}
+ .grid,aside{display:block}section,figure{margin-bottom:9pt;padding:9pt}
+ figure,aside section,.cats,tr,.stats{break-inside:avoid}
+ h2{break-after:avoid}thead{display:table-header-group}
+ .scroll{overflow:visible}.col{min-width:0}.bars{gap:1px}
+ .bars.many span{display:none}.bars.many .col:nth-child(10n) span{display:block}
+ th,td{padding:4px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+ Музична популярність</div>
+ <div class="ver">Варіант 26 · Навчальні дані</div>
+</header>
+<h1>Лінія Сходу</h1>
+<p>Кількість періодів — 12. Вище середнього — 6.
+ Режим аналізу — offline.</p>
+<div class="stats" aria-label="Показники прослуховувань">
+ <div class="sum">Сума<strong>42 606 900</strong></div>
+ <div>Середнє<strong>3 550 575,00</strong></div>
+ <div>Мінімум<strong>1 200</strong></div>
+ <div>Максимум<strong>9 491 900</strong></div>
+</div>
+<div class="grid">
+<figure>
+ <h2>Прослуховування за періодами</h2>
+ <div class="legend"><span class="key">Прослуховування</span>
+ <span class="key peak">Максимум</span></div>
+ <div class="scroll" tabindex="0" aria-label="Діаграма, точні числа наведено в таблиці">
+ <div class="bars" aria-hidden="true">
+ 
+ <div class="col" title="Період 1 · 2 759 400">
+ <b class=""
+ style="height:29.071102729695845%;min-height:1px"></b>
+ <span>1</span></div>
+ 
+ <div class="col" title="Період 2 · 738 800">
+ <b class=""
+ style="height:7.783478544864569%;min-height:1px"></b>
+ <span>2</span></div>
+ 
+ <div class="col" title="Період 3 · 6 336 300">
+ <b class=""
+ style="height:66.75481199759795%;min-height:1px"></b>
+ <span>3</span></div>
+ 
+ <div class="col" title="Період 4 · 4 554 400">
+ <b class=""
+ style="height:47.98196356893773%;min-height:1px"></b>
+ <span>4</span></div>
+ 
+ <div class="col" title="Період 5 · 740 000">
+ <b class=""
+ style="height:7.7961209030857885%;min-height:1px"></b>
+ <span>5</span></div>
+ 
+ <div class="col" title="Період 6 · 85 000">
+ <b class=""
+ style="height:0.8955003740030973%;min-height:1px"></b>
+ <span>6</span></div>
+ 
+ <div class="col" title="Період 7 · 6 536 500">
+ <b class=""
+ style="height:68.8639787608382%;min-height:1px"></b>
+ <span>7</span></div>
+ 
+ <div class="col" title="Період 8 · 85 000">
+ <b class=""
+ style="height:0.8955003740030973%;min-height:1px"></b>
+ <span>8</span></div>
+ 
+ <div class="col" title="Період 9 · 6 200 000">
+ <b class=""
+ style="height:65.3188508096377%;min-height:1px"></b>
+ <span>9</span></div>
+ 
+ <div class="col" title="Період 10 · 9 491 900">
+ <b class="peakbar"
+ style="height:100%;min-height:1px"></b>
+ <span>10</span></div>
+ 
+ <div class="col" title="Період 11 · 1 200">
+ <b class=""
+ style="height:0.012642358221220198%;min-height:1px"></b>
+ <span>11</span></div>
+ 
+ <div class="col" title="Період 12 · 5 078 400">
+ <b class=""
+ style="height:53.50245999220388%;min-height:1px"></b>
+ <span>12</span></div>
+ 
+ </div></div>
+ <figcaption>Висота показує частку від максимуму. Внизу вказано номер періоду.
+ Точні значення подано в таблиці.</figcaption>
+</figure>
+<section>
+ <h2>Категорії популярності</h2>
+ <table class="cats"><thead><tr><th scope="col">Категорія та межі</th>
+ <th scope="col">Періодів</th></tr></thead><tbody>
+ 
+ <tr><td>Низька<small>0–9 999</small></td><td>1</td></tr>
+ 
+ <tr><td>Середня<small>10 000–199 999</small></td><td>2</td></tr>
+ 
+ <tr><td>Висока<small>200 000–1 999 999</small></td><td>2</td></tr>
+ 
+ <tr><td>Дуже висока<small>2 000 000–10 000 000</small></td><td>7</td></tr>
+ 
+ </tbody></table>
+</section>
+</div>
+<div class="grid">
+<section>
+ <h2>Дані за періодами</h2>
+ <table class="values"><thead><tr><th scope="col">Період</th>
+ <th scope="col">Прослуховування</th><th scope="col">Категорія</th></tr></thead>
+ <tbody>
+ <tr><td>1</td><td>2 759 400</td><td>Дуже висока</td></tr>
+ 
+ <tr><td>2</td><td>738 800</td><td>Висока</td></tr>
+ 
+ <tr><td>3</td><td>6 336 300</td><td>Дуже висока</td></tr>
+ 
+ <tr><td>4</td><td>4 554 400</td><td>Дуже висока</td></tr>
+ 
+ <tr><td>5</td><td>740 000</td><td>Висока</td></tr>
+ 
+ <tr><td>6</td><td>85 000</td><td>Середня</td></tr>
+ 
+ <tr><td>7</td><td>6 536 500</td><td>Дуже висока</td></tr>
+ 
+ <tr><td>8</td><td>85 000</td><td>Середня</td></tr>
+ 
+ <tr><td>9</td><td>6 200 000</td><td>Дуже висока</td></tr>
+ 
+ <tr><td>10</td><td>9 491 900</td><td>Дуже висока</td></tr>
+ 
+ <tr><td>11</td><td>1 200</td><td>Низька</td></tr>
+ 
+ <tr><td>12</td><td>5 078 400</td><td>Дуже висока</td></tr>
+ </tbody></table>
+</section>
+<aside>
+<section>
+ <h2>Повторювані значення</h2>
+ 
+ <table><thead><tr><th scope="col">Прослуховування</th><th scope="col">Частота</th></tr></thead>
+ <tbody>
+ <tr><td>85 000</td><td>2</td></tr>
+ </tbody></table>
+ 
+ <p class="note">Частота враховує всі появи значення. Повторні входження рахуємо з другої появи.</p>
+ <p class="note">Вкладені цикли — 1 · map — 1</p>
+</section>
+<section>
+ <h2>Походження набору</h2>
+ <dl><dt>Джерело</dt><dd>Навчальний генератор (generator)</dd>
+ <dt>Початкове число (seed)</dt><dd>42</dd>
+ <dt>Дані отримано</dt><dd><time datetime="2026-12-29T10:29:36Z">2026-12-29T10:29:36Z</time></dd>
+ <dt>Звіт створено</dt><dd><time datetime="2026-12-29T10:29:54Z">2026-12-29T10:29:54Z</time></dd></dl>
+</section>
+</aside>
+</div>
+<footer><p>За один період враховано цілу кількість прослуховувань.
+ Середнє дорівнює сумі, поділеній на кількість періодів. Його округлено до двох
+ знаків лише для показу. Значення, рівні середньому, не входять до числа вищих за нього.</p></footer>
+</main>
+</body>
+</html>

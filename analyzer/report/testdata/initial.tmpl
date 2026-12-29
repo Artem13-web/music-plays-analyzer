@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="uk"><meta charset="utf-8"><title>Музична популярність</title>
+<style>body{font:16px system-ui;color:#12353c;margin:5%}table{border-collapse:collapse}th,td{border:1px solid #999;padding:8px}</style>
+<h1>{{.Artist}}</h1>
+<p>Варіант 26 · {{.Mode}} · {{.Origin}} · {{.Acquired}} · {{.Created}}</p>
+<p>Сума {{num .Stats.Sum}} · Середнє {{avg .Stats.Average}} · Мінімум {{num .Stats.Min}} · Максимум {{num .Stats.Max}}</p>
+<table><tr><th>Період</th><th>Прослуховування</th><th>Категорія</th></tr>
+{{range .Periods}}<tr><td>{{.Position}}</td><td>{{num .Plays}}</td><td>{{.Category}}</td></tr>{{end}}</table>
+{{range .Categories}}<p>{{.Name}} · {{.Count}}</p>{{end}}
+{{range .Stats.Duplicates}}<p>{{num .Value}} × {{.Count}}</p>{{else}}<p>Повторів немає</p>{{end}}</html>
